@@ -202,7 +202,21 @@ io.on('connection', (socket)=>{
   });
 });
 
-// ===== СТАРТ =====
+// ===== СТАРТ =====// ===== СОЗДАНИЕ ПЕРВОГО OWNER =====
+app.post('/api/init-owner', (req,res)=>{
+  const { nickname, email, password, secret } = req.body;
+  if(secret !== 'CRYSTAL-INIT-2025') return res.status(403).json({error:'Неверный секрет'});
+  const existing = get('SELECT id FROM users WHERE role=?', ['owner']);
+  if(existing) return res.status(400).json({error:'Owner уже существует'});
+  if(!nickname || !email || !password) return res.status(400).json({error:'Заполни поля'});
+  const passHash = hashPass(password);
+  run('INSERT INTO users (nickname,email,passHash,role,balance,created_at) VALUES (?,?,?,?,?,?)',
+      [nickname, email, passHash, 'owner', 10000, Date.now()]);
+  const u = get('SELECT * FROM users WHERE email=?', [email]);
+  const token = makeToken(u);
+  res.json({token, user: {id:u.id, nickname:u.nickname, email:u.email, balance:u.balance, role:u.role}});
+});
+
 (async ()=>{
   await initDB();
   server.listen(PORT, ()=> console.log(`🚀 Сервер: http://localhost:${PORT}`));
